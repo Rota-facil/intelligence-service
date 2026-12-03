@@ -1,15 +1,20 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from http_routes.dto.create_route_heat_map_request_dto import RouteHeatMapRequestDTO
 from http_routes.dto.point_request_dto import PointRequestDto
 from http_routes.dto.route_data_request_dto import RouteContentRequestDTO
 from business.heat_maps_service import HeatMapService
 from business.open_ai_service import OpenAIService
+from business.radar_agent_service import RadarAgentService
+from http_routes.dto.radar_agent_request_dto import RadarAgentRequestDTO
+from http_routes.dto.radar_agent_response_dto import RadarAgentResponseDTO
+from http_routes.security import validate_internal_api_key
 router = APIRouter(prefix="/intelligence")
 
 
 heat_map_service = HeatMapService()
 open_ai_service = OpenAIService()
+radar_agent_service = RadarAgentService()
 
 @router.get("/")
 async def heath_check():
@@ -26,3 +31,12 @@ async def generate_route_interpretation(route_content: RouteContentRequestDTO):
     return {
         'routeInterpretation': route_interpretation
     }
+
+
+@router.post(
+    "/agent/radar",
+    response_model=RadarAgentResponseDTO,
+    dependencies=[Depends(validate_internal_api_key)],
+)
+def answer_radar_agent(request: RadarAgentRequestDTO):
+    return radar_agent_service.answer(request)

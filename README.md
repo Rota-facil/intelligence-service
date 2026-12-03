@@ -8,6 +8,7 @@ Servico de inteligencia do Rota Facil. E uma API FastAPI em Python que registra 
 - Identificar atrasos, cancelamentos, pontualidade, padroes recorrentes e tendencias a partir dos dados enviados pelo `transport-service`.
 - Gerar imagem PNG de mapa de calor dos pontos de embarque mais usados em viagens finalizadas.
 - Enviar o mapa de calor gerado para o `file-service` e devolver a URL pre-assinada do arquivo.
+- Orquestrar o agente Radar, incluindo a chamada à OpenAI e o uso do servidor MCP do Rota Fácil.
 
 ## Stack
 
@@ -26,6 +27,7 @@ Servico de inteligencia do Rota Facil. E uma API FastAPI em Python que registra 
 - `http_routes/controllers/intelligence_controller.py`: declara endpoints `/intelligence`.
 - `http_routes/dto/`: modelos Pydantic de entrada.
 - `business/open_ai_service.py`: monta o prompt e chama a OpenAI.
+- `business/radar_agent_service.py`: chama a OpenAI Responses API com o MCP do Radar.
 - `business/heat_maps_service.py`: gera mapa de calor, exporta PNG e faz upload no `file-service`.
 - `requirements.txt`: dependencias Python.
 - `Dockerfile`: imagem Python 3.12 slim com Chromium/Kaleido.
@@ -137,6 +139,30 @@ Request:
 }
 ```
 
+### `POST /intelligence/agent/radar`
+
+Endpoint interno chamado pelo monólito. Exige o header `X-Internal-Api-Key` e mantém o token do usuário apenas no payload interno para autorizar o servidor MCP.
+
+Request:
+
+```json
+{
+  "question": "Quais viagens estão atrasadas?",
+  "previousResponseId": null,
+  "files": [],
+  "mcpAuthorization": "token-do-usuario"
+}
+```
+
+Response:
+
+```json
+{
+  "id": "resp_...",
+  "answer": "Resposta do Radar em markdown"
+}
+```
+
 Response:
 
 ```json
@@ -174,6 +200,9 @@ Headers propagados para o `file-service`:
 - `EUREKA_SERVER`: URL do Eureka. Default `http://localhost:8081/eureka/`.
 - `INTELLIGENCE_HOST`: host registrado no Eureka. Default `localhost`.
 - `BASE_FILE_SERVICE_URL`: URL base do `file-service`. Default `http://localhost:8088/files`.
+- `INTELLIGENCE_INTERNAL_API_KEY`: chave compartilhada usada pelo monólito para chamar o agente Radar.
+- `RADAR_OPEN_AI_MODEL`: modelo usado pelo Radar. Default `gpt-5.4-mini`.
+- `CONTROL_PLANE_TUNNEL_ID`: identificador do túnel MCP usado pelo Radar.
 
 ## Como rodar localmente
 
@@ -192,6 +221,8 @@ Configure variaveis necessarias:
 export OPEN_AI_API_KEY=...
 export EUREKA_SERVER=http://localhost:8081/eureka/
 export BASE_FILE_SERVICE_URL=http://localhost:8088/files
+export INTELLIGENCE_INTERNAL_API_KEY=...
+export CONTROL_PLANE_TUNNEL_ID=...
 ```
 
 Rode a API:
@@ -218,6 +249,8 @@ docker run --rm -p 8000:8000 \
   -e EUREKA_SERVER=http://host.docker.internal:8081/eureka/ \
   -e INTELLIGENCE_HOST=localhost \
   -e BASE_FILE_SERVICE_URL=http://host.docker.internal:8088/files \
+  -e INTELLIGENCE_INTERNAL_API_KEY=... \
+  -e CONTROL_PLANE_TUNNEL_ID=... \
   rota-facil-intelligence-service
 ```
 
