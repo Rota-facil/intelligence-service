@@ -11,34 +11,56 @@ client = OpenAI(
 class OpenAIService:
     def generate_route_interpretation(self, route_content: RouteContentRequestDTO):
         return client.responses.create(
-            model="gpt-4.1-nano",
+            model="gpt-5.4-mini",
             input=f"""
             Você é a inteligência analítica do sistema Rota Fácil.
 
-            Analise os dados históricos da rota e gere uma interpretação operacional inteligente.
+            Analise TODOS os dados históricos da rota em conjunto. O objetivo principal não é
+            narrar as viagens individualmente: é encontrar padrões operacionais que se repetem
+            e indicar o que tende a acontecer novamente no futuro.
 
             Sua análise deve:
-            - usar métricas proporcionais e percentuais sempre que possível
-            - identificar frequência de atrasos, cancelamentos e pontualidade
-            - detectar tendências de crescimento ou redução de problemas
-            - identificar padrões recorrentes
-            - inferir possíveis comportamentos futuros da rota
-            - justificar as conclusões com base nos dados
+            - contar ocorrências e calcular percentuais usando o total de viagens analisadas
+            - procurar recorrência em atrasos, pontualidade, cancelamentos, motivos e
+              instituições atendidas
+            - considerar padrão somente quando houver evidência em pelo menos 2 viagens;
+              com uma única ocorrência, informe que não há recorrência suficiente
+            - separar fatos observados de previsão
+            - indicar uma tendência futura objetiva e seu nível de confiança: baixa, média ou alta
+            - considerar como parada esperada de cada viagem somente as instituições em
+              "requestedInstitutionsPassed", que representam instituições com alunos
+              naquela viagem
+            - usar "routeInstitutions" apenas como contexto das instituições cadastradas
+              na rota, nunca como obrigação de parada em todas as viagens
+            - comparar "requestedInstitutionsPassed" com "actualInstitutionsPassed"
+              somente quando a viagem não estiver CANCELLED
+            - explicar que uma instituição cadastrada na rota, mas sem alunos solicitando
+              atendimento naquela viagem, não representa uma parada perdida
+            - para viagens CANCELLED, considerar "cancellationReason" na análise e não
+              classificar instituições como não visitadas
 
-            Importante:
-            - seja direto e objetivo
-            - máximo de 2 parágrafos
-            - evite repetir informações
+            Formato obrigatório da resposta, em Markdown:
+            ## Padrão recorrente
+            Uma frase objetiva descrevendo o padrão identificado. Se não houver evidência
+            suficiente, escreva claramente que não foi identificado padrão recorrente confiável.
+
+            ## Evidências
+            - 2 ou 3 bullets com contagens, percentuais, status ou motivos que sustentam o padrão.
+
+            ## Tendência futura
+            Uma frase dizendo o comportamento mais provável de se repetir nas próximas viagens,
+            incluindo o nível de confiança.
+
+            ## Atenção operacional
+            Uma frase curta com a ação ou ponto de monitoramento mais relevante.
+
+            Regras de concisão:
+            - máximo de 120 palavras
+            - não descreva cada viagem separadamente
             - não invente dados inexistentes
             - não explique funcionalidades do sistema
             - fale como uma IA interna do Rota Fácil
-            - priorize insights operacionais relevantes
-
-            Exemplos esperados:
-            - "35% das viagens apresentaram atraso"
-            - "houve aumento na recorrência de atrasos"
-            - "a pontualidade permaneceu estável"
-            - "cancelamentos representam baixa recorrência operacional"
+            - priorize um único padrão principal, evitando uma lista extensa de observações
 
             Dados:
             {route_content.model_dump_json(indent=2)}

@@ -11,4 +11,5 @@ class RouteContentRequestDTO(BaseModel):
 
     shift: str
     recurringDays: list[str]
+    routeInstitutions: list[str]
     tripHistory: list[RouteDataTripHistoryRequestDTO]

@@ -1,13 +1,13 @@
 # intelligence-service
 
-Servico de inteligencia do Rota Facil. E uma API FastAPI em Python que registra sua instancia no Eureka, gera interpretacoes operacionais de rotas usando OpenAI e cria mapas de calor de pontos de embarque usando Plotly.
+Servico de inteligencia do Rota Facil. E uma API FastAPI em Python que registra sua instancia no Eureka, gera interpretacoes operacionais de rotas usando OpenAI e cria mapas de calor de pontos de embarque usando Mapbox GL JS.
 
 ## Para que serve
 
 - Interpretar historico de viagens finalizadas de uma rota e produzir um resumo operacional objetivo.
 - Identificar atrasos, cancelamentos, pontualidade, padroes recorrentes e tendencias a partir dos dados enviados pelo `transport-service`.
 - Gerar imagem PNG de mapa de calor dos pontos de embarque mais usados em viagens finalizadas.
-- Enviar o mapa de calor gerado para o `file-service` e devolver a URL pre-assinada do arquivo.
+- Enviar o mapa de calor gerado para o modulo de arquivos do monolito e devolver a URL pre-assinada do arquivo.
 - Orquestrar o agente Radar, incluindo a chamada à OpenAI e o uso do servidor MCP do Rota Fácil.
 
 ## Stack
@@ -17,9 +17,9 @@ Servico de inteligencia do Rota Facil. E uma API FastAPI em Python que registra 
 - Pydantic para DTOs.
 - `py_eureka_client` para registro no Eureka.
 - OpenAI SDK, modelo `gpt-4.1-nano`.
-- Pandas e Plotly Express para montar o mapa de densidade.
-- Kaleido/Chromium para exportar o grafico como PNG.
-- Requests para enviar o arquivo ao `file-service`.
+- Pandas para agrupar a recorrencia dos pontos.
+- Mapbox GL JS e Chromium para renderizar a camada heatmap como PNG.
+- Requests para enviar o arquivo ao monolito.
 
 ## Estrutura
 
@@ -28,9 +28,9 @@ Servico de inteligencia do Rota Facil. E uma API FastAPI em Python que registra 
 - `http_routes/dto/`: modelos Pydantic de entrada.
 - `business/open_ai_service.py`: monta o prompt e chama a OpenAI.
 - `business/radar_agent_service.py`: chama a OpenAI Responses API com o MCP do Radar.
-- `business/heat_maps_service.py`: gera mapa de calor, exporta PNG e faz upload no `file-service`.
+- `business/heat_maps_service.py`: agrupa pontos, renderiza a camada heatmap do Mapbox, exporta PNG e faz upload no monolito.
 - `requirements.txt`: dependencias Python.
-- `Dockerfile`: imagem Python 3.12 slim com Chromium/Kaleido.
+- `Dockerfile`: imagem Python 3.12 slim com Chromium.
 
 ## Porta e descoberta
 
@@ -93,7 +93,7 @@ Request:
   "recurringDays": ["MONDAY", "WEDNESDAY"],
   "tripHistory": [
     {
-      "expectedInstitutionsPassed": ["Escola A", "Escola B"],
+      "requestedInstitutionsPassed": ["Escola A"],
       "actualInstitutionsPassed": ["Escola A"],
       "status": [
         {
@@ -101,9 +101,12 @@ Request:
           "delay": "ON_TIME",
           "eventOccurred": "2026-06-08T07:30:00"
         }
-      ]
+      ],
+      "tripStatus": "RETURN_FINISHED",
+      "cancellationReason": null
     }
-  ]
+  ],
+  "routeInstitutions": ["Escola A", "Escola B"]
 }
 ```
 
@@ -119,7 +122,7 @@ A implementacao instrui o modelo a responder em ate 2 paragrafos, com metricas p
 
 ### `POST /intelligence/route/heat-map`
 
-Recebe pontos geograficos de embarque, gera um mapa de densidade em PNG, envia o arquivo para o `file-service` e retorna a URL pre-assinada recebida.
+Recebe pontos geograficos de embarque, agrupa coordenadas repetidas, gera uma camada heatmap localizada em PNG e envia o arquivo para o monolito.
 
 Request:
 
@@ -171,24 +174,25 @@ Response:
 }
 ```
 
-## Integracao com file-service
+## Integracao com o Rota Facil
 
-Para mapa de calor, o servico chama:
+Para mapa de calor, o servico envia o PNG ao modulo de arquivos do Rota Facil:
 
 ```text
-POST {BASE_FILE_SERVICE_URL}/heat-map/{routeId}
+POST {BASE_ROTA_FACIL_URL}/files/heat-map/{routeId}
 ```
 
 Default local:
 
 ```text
-BASE_FILE_SERVICE_URL=http://localhost:8088/files
+BASE_ROTA_FACIL_URL=http://localhost:8080
 ```
 
 O upload e feito como multipart com campo `file`, nome `heatmap.png` e content type `image/png`.
 
-Headers propagados para o `file-service`:
+Headers usados na comunicacao interna com o Rota Facil:
 
+- `x-api-key` (valor de `X_API_KEY_INTELLIGENCE`)
 - `x-user-id`
 - `x-user-email`
 - `x-user-role`
@@ -199,7 +203,10 @@ Headers propagados para o `file-service`:
 - `OPEN_AI_API_KEY`: chave usada pelo SDK da OpenAI.
 - `EUREKA_SERVER`: URL do Eureka. Default `http://localhost:8081/eureka/`.
 - `INTELLIGENCE_HOST`: host registrado no Eureka. Default `localhost`.
-- `BASE_FILE_SERVICE_URL`: URL base do `file-service`. Default `http://localhost:8088/files`.
+- `BASE_ROTA_FACIL_URL`: URL base do Rota Facil. Default `http://localhost:8080`.
+- `X_API_KEY_INTELLIGENCE`: chave usada pelo Rota Facil para autenticar o upload do mapa.
+- `MAPBOX_ACCESS_TOKEN`: token usado pelo Mapbox GL JS para carregar o estilo e os tiles do mapa.
+- `CHROMIUM_PATH`: caminho opcional do Chromium; detectado automaticamente quando omitido.
 - `INTELLIGENCE_INTERNAL_API_KEY`: chave compartilhada usada pelo monólito para chamar o agente Radar.
 - `RADAR_OPEN_AI_MODEL`: modelo usado pelo Radar. Default `gpt-5.4-mini`.
 - `CONTROL_PLANE_TUNNEL_ID`: identificador do túnel MCP usado pelo Radar.
