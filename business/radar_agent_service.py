@@ -7,7 +7,7 @@ from http_routes.dto.radar_agent_request_dto import RadarAgentRequestDTO
 
 class RadarAgentService:
     def __init__(self) -> None:
-        self.client = OpenAI(api_key=os.environ.get("CONTROL_PLANE_API_KEY"))
+        self.client = OpenAI(api_key=os.environ.get("OPEN_AI_API_KEY"))
         self.model = os.environ.get("RADAR_OPEN_AI_MODEL")
         self.tunnel_id = os.environ.get("CONTROL_PLANE_TUNNEL_ID")
 
