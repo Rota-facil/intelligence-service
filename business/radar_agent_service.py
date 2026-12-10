@@ -22,7 +22,7 @@ class RadarAgentService:
                 {
                     "type": "mcp",
                     "server_label": "rota_facil",
-                    "tunnel_id": self.tunnel_id,
+                    "server_url": "https://rota.facil.back.thaua.dev.br/mcp",
                     "authorization": request.mcpAuthorization,
                     "require_approval": "never",
                 }
